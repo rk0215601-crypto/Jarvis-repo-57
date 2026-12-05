@@ -5,7 +5,7 @@ A checked item means implemented and tested; unchecked items are planned, not ye
 
 ## AI assistant
 - [x] 01. Gemini AI chat (REST API integration added; requires user API key and device test)
-- [ ] 02. Voice-to-voice conversation
+- [ ] 02. Voice-to-voice conversation (speech input + Hindi TTS reply code added; device test pending)
 - [ ] 03. Hindi language support
 - [ ] 04. English language support
 - [ ] 05. Multi-language support
@@ -16,13 +16,13 @@ A checked item means implemented and tested; unchecked items are planned, not ye
 - [ ] 10. Copy AI response
 
 ## Voice
-- [ ] 11. Android speech recognition
-- [ ] 12. Hindi text-to-speech
+- [ ] 11. Android speech recognition (Hindi speech input intent + runtime permission code added; device test pending)
+- [ ] 12. Hindi text-to-speech (Android TTS hi-IN code added; device test pending)
 - [ ] 13. English text-to-speech
 - [ ] 14. Continuous listening mode
-- [ ] 15. Stop speaking
+- [ ] 15. Stop speaking (stop control added; device test pending)
 - [ ] 16. Barge-in (stop speech when the user starts speaking)
-- [ ] 17. Microphone/listening/thinking/speaking status
+- [ ] 17. Microphone/listening/thinking/speaking status (listening/thinking indicators added; device test pending)
 
 ## Android and local data
 - [ ] 18. User-enabled background assistant service
