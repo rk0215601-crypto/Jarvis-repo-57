@@ -110,6 +110,7 @@ private fun JarvisChatScreen(
     var isListening by remember { mutableStateOf(false) }
     var voiceMode by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val listState = rememberLazyListState()
     val executor = remember { Executors.newSingleThreadExecutor() }
     val uiHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -176,7 +177,7 @@ private fun JarvisChatScreen(
     fun startVoiceInput() {
         stopSpeaking()
         if (androidx.core.content.ContextCompat.checkSelfPermission(
-                androidx.compose.ui.platform.LocalContext.current, Manifest.permission.RECORD_AUDIO
+                context, Manifest.permission.RECORD_AUDIO
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             isListening = true
