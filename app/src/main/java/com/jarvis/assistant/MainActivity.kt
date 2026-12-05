@@ -3,6 +3,8 @@ package com.jarvis.assistant
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.Executors
 
 private val AppBackground = Color(0xFF212121)
@@ -64,6 +69,8 @@ private val MutedText = Color(0xFFAAAAAA)
 private val Accent = Color(0xFFB7E4D2)
 
 internal data class ChatMessage(val text: String, val fromUser: Boolean)
+
+internal data class ChatSession(val id: String, val title: String, val updatedAt: Long, val messages: List<ChatMessage>)
 
 private fun extractOpenAppCommand(message: String): String? {
     val text = message.trim()
@@ -117,7 +124,12 @@ private fun JarvisChatScreen(
     speak: (String) -> Unit,
     stopSpeaking: () -> Unit
 ) {
-    val messages = remember { mutableStateListOf<ChatMessage>() }
+    val context = LocalContext.current
+    val savedChats = remember { ChatStorage.load(context) }
+    val sessions = remember { mutableStateListOf<ChatSession>().apply { addAll(savedChats) } }
+    var activeChatId by remember { mutableStateOf(savedChats.firstOrNull()?.id ?: UUID.randomUUID().toString()) }
+    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(savedChats.firstOrNull()?.messages.orEmpty()) } }
+    var drawerOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
@@ -130,10 +142,27 @@ private fun JarvisChatScreen(
     var status by remember { mutableStateOf("") }
     var liveSession by remember { mutableStateOf<GeminiLiveVoiceSession?>(null) }
     var liveVoiceOn by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val listState = rememberLazyListState()
     val executor = remember { Executors.newSingleThreadExecutor() }
     val uiHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    fun startNewChat() {
+        stopSpeaking()
+        messages.clear()
+        activeChatId = UUID.randomUUID().toString()
+        input = ""
+        status = ""
+        drawerOpen = false
+    }
+
+    fun openSavedChat(chat: ChatSession) {
+        messages.clear()
+        messages.addAll(chat.messages)
+        activeChatId = chat.id
+        input = ""
+        status = ""
+        drawerOpen = false
+    }
 
     fun submitMessage(raw: String) {
         val clean = raw.trim()
@@ -310,6 +339,16 @@ private fun JarvisChatScreen(
         )
     }
 
+    LaunchedEffect(activeChatId, messages.size, messages.lastOrNull()?.text) {
+        if (messages.isNotEmpty()) {
+            val title = messages.firstOrNull { it.fromUser }?.text?.take(42)?.ifBlank { "New chat" } ?: "New chat"
+            val updated = ChatSession(activeChatId, title, System.currentTimeMillis(), messages.toList())
+            val existingIndex = sessions.indexOfFirst { it.id == activeChatId }
+            if (existingIndex >= 0) sessions[existingIndex] = updated else sessions.add(0, updated)
+            ChatStorage.save(context, sessions.toList())
+        }
+    }
+
     DisposableEffect(liveSession) { onDispose { liveSession?.stop() } }
     DisposableEffect(Unit) { onDispose { executor.shutdown() } }
 
@@ -318,6 +357,7 @@ private fun JarvisChatScreen(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 14.dp),
@@ -325,11 +365,11 @@ private fun JarvisChatScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Box {
-                    Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { menuExpanded = true }.padding(8.dp))
+                    Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { drawerOpen = true }.padding(8.dp))
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Panel)) {
-                        DropdownMenuItem(text = { Text("✎   New chat", color = MainText) }, onClick = { messages.clear(); input = ""; status = ""; menuExpanded = false; stopSpeaking() })
+                        DropdownMenuItem(text = { Text("✎   New chat", color = MainText) }, onClick = { startNewChat(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("⌕   Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { status = "Chat history is available in this session."; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
@@ -340,7 +380,7 @@ private fun JarvisChatScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("⌄", color = MutedText, fontSize = 18.sp)
                 }
-                Text("✎", color = MainText, fontSize = 23.sp, modifier = Modifier.clickable { messages.clear(); input = ""; status = ""; stopSpeaking() }.padding(8.dp))
+                Text("✎", color = MainText, fontSize = 23.sp, modifier = Modifier.clickable { startNewChat() }.padding(8.dp))
             }
 
             if (messages.isEmpty()) {
@@ -351,7 +391,20 @@ private fun JarvisChatScreen(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 20.dp, bottom = 20.dp)
-                ) { items(messages) { MessageBubble(it) } }
+                ) { items(messages) { message ->
+                    MessageBubble(
+                        message = message,
+                        onCopy = { value ->
+                            val clipboard = context.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis message", value))
+                            status = "Copied to clipboard."
+                        },
+                        onShare = { value ->
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, value) }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share message"))
+                        }
+                    )
+                } }
             }
 
             if (isLoading || isListening || status.isNotBlank()) {
@@ -374,6 +427,35 @@ private fun JarvisChatScreen(
             )
             Text("Jarvis can make mistakes. Check important information.", color = Color(0xFF858585), fontSize = 11.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp, start = 12.dp, end = 12.dp))
+        }
+        if (drawerOpen) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0x99000000)).clickable { drawerOpen = false })
+            Column(modifier = Modifier.fillMaxHeight().width(304.dp).background(Color(0xFF171717)).padding(14.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Jarvis", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("×", color = MainText, fontSize = 26.sp, modifier = Modifier.clickable { drawerOpen = false })
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).clickable { startNewChat() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("＋   New chat", color = MainText, fontSize = 15.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Recent chats", color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(sessions.sortedByDescending { it.updatedAt }) { chat ->
+                        Row(modifier = Modifier.fillMaxWidth().background(if (chat.id == activeChatId) PanelLight else Color.Transparent, RoundedCornerShape(10.dp)).clickable { openSavedChat(chat) }.padding(horizontal = 10.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(chat.title, color = MainText, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text("×", color = MutedText, modifier = Modifier.clickable {
+                                sessions.removeAll { it.id == chat.id }
+                                ChatStorage.save(context, sessions.toList())
+                                if (activeChatId == chat.id) startNewChat()
+                            }.padding(start = 10.dp))
+                        }
+                    }
+                }
+                Text("Chats are stored on this device", color = MutedText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+            }
+        }
         }
     }
 }
@@ -410,15 +492,21 @@ private fun SuggestionCard(title: String, subtitle: String, onClick: () -> Unit)
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
-        if (!message.fromUser) {
-            Box(modifier = Modifier.padding(top = 3.dp, end = 9.dp).size(29.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
-                Text("✦", color = Accent, fontSize = 17.sp)
+private fun MessageBubble(message: ChatMessage, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = if (message.fromUser) Alignment.End else Alignment.Start) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
+            if (!message.fromUser) {
+                Box(modifier = Modifier.padding(top = 3.dp, end = 9.dp).size(29.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("✦", color = Accent, fontSize = 17.sp)
+                }
             }
+            Text(text = message.text, color = MainText, fontSize = 15.sp, lineHeight = 23.sp,
+                modifier = Modifier.fillMaxWidth(0.88f).background(if (message.fromUser) PanelLight else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 12.dp))
         }
-        Text(text = message.text, color = MainText, fontSize = 15.sp, lineHeight = 23.sp,
-            modifier = Modifier.fillMaxWidth(0.88f).background(if (message.fromUser) PanelLight else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 12.dp))
+        Row(modifier = Modifier.fillMaxWidth(0.88f).padding(top = 3.dp), horizontalArrangement = Arrangement.End) {
+            Text("Copy", color = MutedText, fontSize = 11.sp, modifier = Modifier.clickable { onCopy(message.text) }.padding(horizontal = 8.dp, vertical = 5.dp))
+            Text("Share", color = MutedText, fontSize = 11.sp, modifier = Modifier.clickable { onShare(message.text) }.padding(horizontal = 8.dp, vertical = 5.dp))
+        }
     }
 }
 
