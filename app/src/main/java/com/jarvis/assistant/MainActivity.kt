@@ -133,6 +133,7 @@ private fun JarvisChatScreen(
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    var memoryOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var settingsOpen by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf(apiKey()) }
@@ -167,6 +168,43 @@ private fun JarvisChatScreen(
     fun submitMessage(raw: String) {
         val clean = raw.trim()
         if (clean.isEmpty() || isLoading) return
+        val lower = clean.lowercase(Locale.ROOT)
+        when {
+            lower.startsWith("remember that ") || lower.startsWith("remember ") ||
+                lower.startsWith("yaad rakh ") || lower.startsWith("yaad rakhna ") -> {
+                val note = when {
+                    lower.startsWith("remember that ") -> clean.substringAfter("remember that ")
+                    lower.startsWith("remember ") -> clean.substringAfter("remember ")
+                    lower.startsWith("yaad rakhna ") -> clean.substringAfter("yaad rakhna ")
+                    else -> clean.substringAfter("yaad rakh ")
+                }.trim()
+                if (note.isNotBlank()) {
+                    JarvisMemory.remember(context, note)
+                    messages.add(ChatMessage(clean, true))
+                    messages.add(ChatMessage("Okay, I'll remember: $note", false))
+                    input = ""
+                    status = "Saved in on-device memory."
+                    return
+                }
+            }
+            lower in listOf("what do you remember", "show memory", "meri memory batao", "kya yaad hai", "memory dikhao") -> {
+                val saved = JarvisMemory.load(context)
+                val reply = if (saved.isEmpty()) "I don't have any saved memories yet. Say: Remember that ..."
+                    else "Here's what I remember:\n" + saved.joinToString("\n") { "• $it" }
+                messages.add(ChatMessage(clean, true))
+                messages.add(ChatMessage(reply, false))
+                input = ""
+                return
+            }
+            lower in listOf("clear memory", "forget all memories", "meri memory clear karo") -> {
+                JarvisMemory.clear(context)
+                messages.add(ChatMessage(clean, true))
+                messages.add(ChatMessage("All saved on-device memories have been cleared.", false))
+                input = ""
+                status = "Memory cleared."
+                return
+            }
+        }
         val appName = extractOpenAppCommand(clean)
         if (appName != null) {
             messages.add(ChatMessage(clean, true))
@@ -315,6 +353,32 @@ private fun JarvisChatScreen(
         )
     }
 
+    if (memoryOpen) {
+        val savedMemories = JarvisMemory.load(context)
+        AlertDialog(
+            onDismissRequest = { memoryOpen = false },
+            title = { Text("Jarvis Memory") },
+            text = {
+                Column {
+                    Text("Memories are stored locally on this device. Tell Jarvis: Remember that ...", color = MutedText, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    if (savedMemories.isEmpty()) Text("No saved memories yet.", color = MainText)
+                    else savedMemories.forEach { item ->
+                        Text("• $item", color = MainText, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { memoryOpen = false }) { Text("Done") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    JarvisMemory.clear(context)
+                    memoryOpen = false
+                    status = "Memory cleared."
+                }) { Text("Clear memory") }
+            }
+        )
+    }
+
     if (settingsOpen) {
         AlertDialog(
             onDismissRequest = { settingsOpen = false },
@@ -370,6 +434,7 @@ private fun JarvisChatScreen(
                         DropdownMenuItem(text = { Text("✎   New chat", color = MainText) }, onClick = { startNewChat(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("⌕   Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("🧠   Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
