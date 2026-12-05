@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,8 @@ private fun JarvisChatScreen(
     var isListening by remember { mutableStateOf(false) }
     var voiceMode by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
+    var liveSession by remember { mutableStateOf<GeminiLiveVoiceSession?>(null) }
+    var liveVoiceOn by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val listState = rememberLazyListState()
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -142,6 +145,47 @@ private fun JarvisChatScreen(
                 status = ""
                 if (voiceMode) speak(answer)
             }
+        }
+    }
+
+    val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val key = apiKey()
+            if (key.isBlank()) {
+                keyDraft = ""
+                settingsOpen = true
+                status = "Add your Gemini API key in Settings first."
+            } else {
+                val session = GeminiLiveVoiceSession(
+                    apiKey = key,
+                    onStatus = { message ->
+                        uiHandler.post {
+                            status = message
+                            if (message.contains("stopped", true) || message.contains("disconnected", true) || message.contains("failed", true)) {
+                                liveVoiceOn = false
+                                liveSession = null
+                            }
+                        }
+                    },
+                    onTranscript = { line -> uiHandler.post { status = line } }
+                )
+                liveSession = session
+                liveVoiceOn = true
+                session.start()
+            }
+        } else {
+            status = "Microphone permission is needed for Live Voice."
+        }
+    }
+
+    fun toggleLiveVoice() {
+        val active = liveSession
+        if (active != null) {
+            liveSession = null
+            liveVoiceOn = false
+            active.stop()
+        } else {
+            liveMicPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -222,6 +266,8 @@ private fun JarvisChatScreen(
         )
     }
 
+    DisposableEffect(Unit) { onDispose { liveSession?.stop(); executor.shutdown() } }
+
     LaunchedEffect(messages.size, isLoading) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
@@ -237,6 +283,7 @@ private fun JarvisChatScreen(
                     Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { menuExpanded = true }.padding(8.dp))
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Panel)) {
                         DropdownMenuItem(text = { Text("New chat", color = MainText) }, onClick = { messages.clear(); input = ""; status = ""; menuExpanded = false; stopSpeaking() })
+                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "Stop Live Voice" else "Start Live Voice", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("Gemini API settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "Turn voice replies off" else "Turn voice replies on", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
                     }
@@ -262,7 +309,7 @@ private fun JarvisChatScreen(
 
             if (isLoading || isListening || status.isNotBlank()) {
                 Text(
-                    text = when { isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
+                    text = when { liveVoiceOn -> "● Live Voice"; isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
                     color = if (isListening) Accent else MutedText, fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth().padding(start = 22.dp, bottom = 7.dp)
                 )
