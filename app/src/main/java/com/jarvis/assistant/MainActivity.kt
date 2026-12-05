@@ -1,8 +1,15 @@
 package com.jarvis.assistant
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -30,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import java.util.concurrent.Executors
 
 private val AppBackground = Color(0xFF212121)
@@ -55,30 +65,137 @@ private val Accent = Color(0xFFB7E4D2)
 internal data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
+    private var speechEngine: TextToSpeech? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        speechEngine = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                speechEngine?.language = Locale("hi", "IN")
+            }
+        }
         setContent {
             MaterialTheme {
                 JarvisChatScreen(
                     apiKey = { getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("gemini_api_key", "") ?: "" },
-                    saveApiKey = { key -> getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("gemini_api_key", key.trim()).apply() }
+                    saveApiKey = { key -> getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("gemini_api_key", key.trim()).apply() },
+                    speak = { text -> speechEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") },
+                    stopSpeaking = { speechEngine?.stop() }
                 )
             }
         }
     }
+
+    override fun onDestroy() {
+        speechEngine?.stop()
+        speechEngine?.shutdown()
+        speechEngine = null
+        super.onDestroy()
+    }
 }
 
 @Composable
-private fun JarvisChatScreen(apiKey: () -> String, saveApiKey: (String) -> Unit) {
+private fun JarvisChatScreen(
+    apiKey: () -> String,
+    saveApiKey: (String) -> Unit,
+    speak: (String) -> Unit,
+    stopSpeaking: () -> Unit
+) {
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf(apiKey()) }
     var isLoading by remember { mutableStateOf(false) }
+    var isListening by remember { mutableStateOf(false) }
+    var voiceMode by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
     val executor = remember { Executors.newSingleThreadExecutor() }
     val uiHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    fun submitMessage(raw: String) {
+        val clean = raw.trim()
+        if (clean.isEmpty() || isLoading) return
+        val key = apiKey()
+        if (key.isBlank()) {
+            keyDraft = ""
+            settingsOpen = true
+            status = "Add your Gemini API key in Settings first."
+            return
+        }
+        messages.add(ChatMessage(clean, true))
+        input = ""
+        isLoading = true
+        status = "Thinking…"
+        val history = messages.toList()
+        executor.execute {
+            val answer = try {
+                GeminiClient.generate(key, history)
+            } catch (error: Exception) {
+                "Gemini error: ${error.message ?: "Please try again."}"
+            }
+            uiHandler.post {
+                messages.add(ChatMessage(answer, false))
+                isLoading = false
+                status = ""
+                if (voiceMode) speak(answer)
+            }
+        }
+    }
+
+    val speechResult = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        isListening = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) submitMessage(spoken) else status = "I didn't catch that. Try again."
+        } else {
+            status = "Voice input cancelled or unavailable."
+        }
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            isListening = true
+            status = "Listening…"
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            try { speechResult.launch(intent) } catch (_: Exception) {
+                isListening = false
+                status = "Speech recognition is not available on this device."
+            }
+        } else {
+            status = "Microphone permission is needed for voice chat."
+        }
+    }
+
+    fun startVoiceInput() {
+        stopSpeaking()
+        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                androidx.compose.ui.platform.LocalContext.current, Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            isListening = true
+            status = "Listening…"
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            try { speechResult.launch(intent) } catch (_: Exception) {
+                isListening = false
+                status = "Speech recognition is not available on this device."
+            }
+        } else {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     if (settingsOpen) {
         AlertDialog(
@@ -86,17 +203,11 @@ private fun JarvisChatScreen(apiKey: () -> String, saveApiKey: (String) -> Unit)
             title = { Text("Gemini API Settings") },
             text = {
                 Column {
-                    Text("Paste your Google AI Studio API key. It stays in this app's private local storage; it is not written to this GitHub repository.", fontSize = 13.sp)
+                    Text("Paste your Google AI Studio API key. It is saved only in this app's private storage on this device.", fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = keyDraft,
-                        onValueChange = { keyDraft = it },
-                        label = { Text("Gemini API key") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("Gemini API key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    Text("For a public app, use a secure backend instead of embedding a shared key in the app.", fontSize = 11.sp, color = MutedText)
+                    Text("Do not share your key. A public app should use a protected backend.", fontSize = 11.sp, color = MutedText)
                 }
             },
             confirmButton = {
@@ -106,10 +217,12 @@ private fun JarvisChatScreen(apiKey: () -> String, saveApiKey: (String) -> Unit)
                     status = if (keyDraft.isBlank()) "API key removed." else "API key saved on this device."
                 }) { Text("Save") }
             },
-            dismissButton = {
-                TextButton(onClick = { settingsOpen = false }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { settingsOpen = false }) { Text("Cancel") } }
         )
+    }
+
+    LaunchedEffect(messages.size, isLoading) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
@@ -120,25 +233,11 @@ private fun JarvisChatScreen(apiKey: () -> String, saveApiKey: (String) -> Unit)
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Box {
-                    Text("☰", color = MainText, fontSize = 24.sp,
-                        modifier = Modifier.clickable { menuExpanded = true }.padding(8.dp))
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier.background(Panel)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("New chat", color = MainText) },
-                            onClick = { messages.clear(); input = ""; status = ""; menuExpanded = false }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Gemini API settings", color = MainText) },
-                            onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("About Jarvis", color = MainText) },
-                            onClick = { status = "Jarvis • Gemini-powered assistant"; menuExpanded = false }
-                        )
+                    Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { menuExpanded = true }.padding(8.dp))
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Panel)) {
+                        DropdownMenuItem(text = { Text("New chat", color = MainText) }, onClick = { messages.clear(); input = ""; status = ""; menuExpanded = false; stopSpeaking() })
+                        DropdownMenuItem(text = { Text("Gemini API settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (voiceMode) "Turn voice replies off" else "Turn voice replies on", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,100 +245,66 @@ private fun JarvisChatScreen(apiKey: () -> String, saveApiKey: (String) -> Unit)
                     Spacer(Modifier.width(6.dp))
                     Text("⌄", color = MutedText, fontSize = 18.sp)
                 }
-                Text("✎", color = MainText, fontSize = 23.sp,
-                    modifier = Modifier.clickable { messages.clear(); input = ""; status = "" }.padding(8.dp))
+                Text("✎", color = MainText, fontSize = 23.sp, modifier = Modifier.clickable { messages.clear(); input = ""; status = ""; stopSpeaking() }.padding(8.dp))
             }
 
             if (messages.isEmpty()) {
                 WelcomeContent(onSuggestionClick = { input = it }, modifier = Modifier.weight(1f))
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 22.dp, bottom = 20.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 20.dp, bottom = 20.dp)
                 ) { items(messages) { MessageBubble(it) } }
             }
 
-            if (isLoading) {
-                Text("Jarvis is thinking…", color = MutedText, fontSize = 12.sp,
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, bottom = 8.dp))
-            }
-            if (status.isNotBlank()) {
-                Text(status, color = MutedText, fontSize = 11.sp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp))
+            if (isLoading || isListening || status.isNotBlank()) {
+                Text(
+                    text = when { isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
+                    color = if (isListening) Accent else MutedText, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(start = 22.dp, bottom = 7.dp)
+                )
             }
 
             Composer(
                 value = input,
                 onValueChange = { input = it },
                 enabled = !isLoading,
-                onSend = {
-                    val clean = input.trim()
-                    if (clean.isNotEmpty() && !isLoading) {
-                        val key = apiKey()
-                        if (key.isBlank()) {
-                            keyDraft = ""
-                            settingsOpen = true
-                            status = "Add your Gemini API key in Settings first."
-                        } else {
-                            messages.add(ChatMessage(clean, true))
-                            input = ""
-                            isLoading = true
-                            status = ""
-                            val history = messages.toList()
-                            executor.execute {
-                                val answer = try {
-                                    GeminiClient.generate(key, history)
-                                } catch (error: Exception) {
-                                    "Gemini error: ${error.message ?: "Please try again."}"
-                                }
-                                uiHandler.post {
-                                    messages.add(ChatMessage(answer, false))
-                                    isLoading = false
-                                }
-                            }
-                        }
-                    }
-                }
+                onSend = { submitMessage(input) },
+                onMic = { startVoiceInput() },
+                onStopSpeech = { stopSpeaking() },
+                voiceMode = voiceMode,
+                onVoiceModeChange = { voiceMode = it }
             )
-            Text(
-                text = "AI responses can be inaccurate. Check important information.",
-                color = Color(0xFF858585), fontSize = 11.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp, start = 12.dp, end = 12.dp)
-            )
+            Text("Jarvis can make mistakes. Check important information.", color = Color(0xFF858585), fontSize = 11.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp, start = 12.dp, end = 12.dp))
         }
     }
 }
 
 @Composable
 private fun WelcomeContent(onSuggestionClick: (String) -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(modifier = Modifier.size(58.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
-            Text("✦", color = Accent, fontSize = 31.sp)
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(modifier = Modifier.size(62.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
+            Text("✦", color = Accent, fontSize = 34.sp)
         }
         Spacer(Modifier.height(20.dp))
         Text("What can I help with?", color = MainText, fontSize = 25.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(9.dp))
+        Text("Chat with Jarvis or tap the microphone to talk.", color = MutedText, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(26.dp))
+        SuggestionCard("✧  Explain something", "Get a simple explanation") { onSuggestionClick("Explain a topic in simple words") }
         Spacer(Modifier.height(10.dp))
-        Text("Ask Jarvis anything. Your AI assistant starts here.", color = MutedText, fontSize = 14.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(28.dp))
-        SuggestionCard("✧  Explain something", "Explain a topic in simple words") { onSuggestionClick("Explain a topic in simple words") }
+        SuggestionCard("⌘  Help me write", "Create a message or an idea") { onSuggestionClick("Help me write a message") }
         Spacer(Modifier.height(10.dp))
-        SuggestionCard("⌘  Help me write", "Draft a message or an idea") { onSuggestionClick("Help me write a message") }
-        Spacer(Modifier.height(10.dp))
-        SuggestionCard("⌁  Brainstorm ideas", "Think through a project with me") { onSuggestionClick("Help me brainstorm project ideas") }
+        SuggestionCard("⌁  Brainstorm ideas", "Explore a project with me") { onSuggestionClick("Help me brainstorm project ideas") }
     }
 }
 
 @Composable
 private fun SuggestionCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = MainText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(3.dp))
@@ -253,19 +318,26 @@ private fun SuggestionCard(title: String, subtitle: String, onClick: () -> Unit)
 private fun MessageBubble(message: ChatMessage) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
         if (!message.fromUser) {
-            Box(modifier = Modifier.padding(top = 2.dp, end = 9.dp).size(30.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.padding(top = 3.dp, end = 9.dp).size(29.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
                 Text("✦", color = Accent, fontSize = 17.sp)
             }
         }
-        Text(
-            text = message.text, color = MainText, fontSize = 15.sp, lineHeight = 22.sp,
-            modifier = Modifier.fillMaxWidth(0.88f).background(if (message.fromUser) PanelLight else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 12.dp)
-        )
+        Text(text = message.text, color = MainText, fontSize = 15.sp, lineHeight = 23.sp,
+            modifier = Modifier.fillMaxWidth(0.88f).background(if (message.fromUser) PanelLight else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 12.dp))
     }
 }
 
 @Composable
-private fun Composer(value: String, onValueChange: (String) -> Unit, enabled: Boolean, onSend: () -> Unit) {
+private fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean,
+    onSend: () -> Unit,
+    onMic: () -> Unit,
+    onStopSpeech: () -> Unit,
+    voiceMode: Boolean,
+    onVoiceModeChange: (Boolean) -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(Panel, RoundedCornerShape(26.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
         BasicTextField(
             value = value, onValueChange = onValueChange, enabled = enabled,
@@ -280,14 +352,18 @@ private fun Composer(value: String, onValueChange: (String) -> Unit, enabled: Bo
         )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("+", color = MutedText, fontSize = 25.sp, modifier = Modifier.clickable { }.padding(end = 15.dp))
-                Text("Tools", color = MutedText, fontSize = 13.sp)
+                Text(if (voiceMode) "Voice on" else "Voice off", color = MutedText, fontSize = 12.sp,
+                    modifier = Modifier.clickable { onVoiceModeChange(!voiceMode); if (!voiceMode) onStopSpeech() }.padding(end = 12.dp))
+                Text("Stop", color = MutedText, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onStopSpeech))
             }
-            Box(
-                modifier = Modifier.size(38.dp).background(if (value.isNotBlank() && enabled) Accent else PanelLight, CircleShape).clickable(enabled = enabled, onClick = onSend),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("↑", color = Color(0xFF202020), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(40.dp).background(Color(0xFF3B5148), CircleShape).clickable(onClick = onMic), contentAlignment = Alignment.Center) {
+                    Text("🎙", fontSize = 19.sp)
+                }
+                Spacer(Modifier.width(9.dp))
+                Box(modifier = Modifier.size(40.dp).background(if (value.isNotBlank() && enabled) Accent else PanelLight, CircleShape).clickable(enabled = enabled, onClick = onSend), contentAlignment = Alignment.Center) {
+                    Text("↑", color = Color(0xFF202020), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
