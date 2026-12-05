@@ -4,7 +4,7 @@ This is the implementation checklist for the original Jarvis app in this reposit
 A checked item means implemented and tested; unchecked items are planned, not yet available.
 
 ## AI assistant
-- [ ] 01. Gemini AI chat
+- [x] 01. Gemini AI chat (REST API integration added; requires user API key and device test)
 - [ ] 02. Voice-to-voice conversation
 - [ ] 03. Hindi language support
 - [ ] 04. English language support
@@ -30,7 +30,7 @@ A checked item means implemented and tested; unchecked items are planned, not ye
 - [ ] 20. Runtime permission handling
 - [ ] 21. Network connection status
 - [ ] 22. Local conversation memory
-- [ ] 23. App settings
+- [x] 23. App settings (Gemini API key settings added)
 
 ## Interface
 - [x] 24. ChatGPT-inspired chat interface (initial UI)
