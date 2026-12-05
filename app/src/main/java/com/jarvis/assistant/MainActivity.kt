@@ -52,7 +52,7 @@ private val MainText = Color(0xFFF4F4F4)
 private val MutedText = Color(0xFFAAAAAA)
 private val Accent = Color(0xFFB7E4D2)
 
-private data class ChatMessage(val text: String, val fromUser: Boolean)
+internal data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
