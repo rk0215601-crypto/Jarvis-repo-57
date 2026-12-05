@@ -120,6 +120,8 @@ private fun JarvisChatScreen(
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var settingsOpen by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf(apiKey()) }
     var isLoading by remember { mutableStateOf(false) }
@@ -267,6 +269,23 @@ private fun JarvisChatScreen(
         }
     }
 
+    if (searchOpen) {
+        AlertDialog(
+            onDismissRequest = { searchOpen = false },
+            title = { Text("Search chats") },
+            text = {
+                Column {
+                    OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, singleLine = true,
+                        label = { Text("Search this conversation") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    val found = messages.count { it.text.contains(searchQuery, ignoreCase = true) }
+                    Text(if (searchQuery.isBlank()) "Type to search messages in this chat." else "$found matching message(s)", color = MutedText, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { searchOpen = false }) { Text("Done") } }
+        )
+    }
+
     if (settingsOpen) {
         AlertDialog(
             onDismissRequest = { settingsOpen = false },
@@ -308,10 +327,12 @@ private fun JarvisChatScreen(
                 Box {
                     Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { menuExpanded = true }.padding(8.dp))
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Panel)) {
-                        DropdownMenuItem(text = { Text("New chat", color = MainText) }, onClick = { messages.clear(); input = ""; status = ""; menuExpanded = false; stopSpeaking() })
-                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "Stop Live Voice" else "Start Live Voice", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("Gemini API settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (voiceMode) "Turn voice replies off" else "Turn voice replies on", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
+                        DropdownMenuItem(text = { Text("✎   New chat", color = MainText) }, onClick = { messages.clear(); input = ""; status = ""; menuExpanded = false; stopSpeaking() })
+                        DropdownMenuItem(text = { Text("⌕   Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { status = "Chat history is available in this session."; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
+                        DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
