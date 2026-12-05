@@ -65,6 +65,21 @@ private val Accent = Color(0xFFB7E4D2)
 
 internal data class ChatMessage(val text: String, val fromUser: Boolean)
 
+private fun extractOpenAppCommand(message: String): String? {
+    val text = message.trim()
+    val patterns = listOf(
+        Regex("^(?:please\\s+)?(?:open|launch|start)\\s+(?:the\\s+)?(?:app\\s+)?(.+)$", RegexOption.IGNORE_CASE),
+        Regex("^(.+?)\\s+(?:app\\s+)?(?:khol|kholo|khol do|chalao|open karo)$", RegexOption.IGNORE_CASE),
+        Regex("^(?:app\\s+)?(.+?)\\s+(?:ko\\s+)?open\\s+karo$", RegexOption.IGNORE_CASE)
+    )
+    for (pattern in patterns) {
+        val match = pattern.matchEntire(text) ?: continue
+        val name = match.groupValues[1].trim().trimEnd('.', '!', '?')
+        if (name.isNotBlank() && name.length <= 50) return name
+    }
+    return null
+}
+
 class MainActivity : ComponentActivity() {
     private var speechEngine: TextToSpeech? = null
 
@@ -121,6 +136,16 @@ private fun JarvisChatScreen(
     fun submitMessage(raw: String) {
         val clean = raw.trim()
         if (clean.isEmpty() || isLoading) return
+        val appName = extractOpenAppCommand(clean)
+        if (appName != null) {
+            messages.add(ChatMessage(clean, true))
+            input = ""
+            val launchResult = InstalledAppLauncher.open(context, appName)
+            messages.add(ChatMessage(launchResult, false))
+            status = launchResult
+            if (voiceMode) speak(launchResult)
+            return
+        }
         val key = apiKey()
         if (key.isBlank()) {
             keyDraft = ""
