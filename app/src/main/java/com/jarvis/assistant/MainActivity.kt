@@ -134,6 +134,7 @@ private fun JarvisChatScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var memoryOpen by remember { mutableStateOf(false) }
+    var phoneControlHelp by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var settingsOpen by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf(apiKey()) }
@@ -204,6 +205,15 @@ private fun JarvisChatScreen(
                 status = "Memory cleared."
                 return
             }
+        }
+        val phoneAction = PhoneControl.execute(context, clean)
+        if (phoneAction != null) {
+            messages.add(ChatMessage(clean, true))
+            messages.add(ChatMessage(phoneAction, false))
+            input = ""
+            status = phoneAction
+            if (voiceMode) speak(phoneAction)
+            return
         }
         val appName = extractOpenAppCommand(clean)
         if (appName != null) {
@@ -353,6 +363,23 @@ private fun JarvisChatScreen(
         )
     }
 
+    if (phoneControlHelp) {
+        AlertDialog(
+            onDismissRequest = { phoneControlHelp = false },
+            title = { Text("Phone Control") },
+            text = {
+                Column {
+                    Text("Try these direct commands:", color = MutedText, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("• Go back\n• Go home\n• Open settings\n• Open Wi-Fi settings\n• Open Bluetooth settings\n• Open display settings\n• Open sound settings", color = MainText, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Jarvis only performs the action you explicitly request. Android controls permissions and sensitive settings.", color = MutedText, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { phoneControlHelp = false }) { Text("Done") } }
+        )
+    }
+
     if (memoryOpen) {
         val savedMemories = JarvisMemory.load(context)
         AlertDialog(
@@ -435,6 +462,7 @@ private fun JarvisChatScreen(
                         DropdownMenuItem(text = { Text("⌕   Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("🧠   Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("📱   Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
