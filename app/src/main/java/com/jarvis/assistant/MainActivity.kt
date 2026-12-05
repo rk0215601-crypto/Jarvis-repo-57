@@ -266,7 +266,8 @@ private fun JarvisChatScreen(
         )
     }
 
-    DisposableEffect(Unit) { onDispose { liveSession?.stop(); executor.shutdown() } }
+    DisposableEffect(liveSession) { onDispose { liveSession?.stop() } }
+    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
 
     LaunchedEffect(messages.size, isLoading) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
