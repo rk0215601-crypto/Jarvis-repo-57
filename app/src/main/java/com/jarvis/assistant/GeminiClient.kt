@@ -17,7 +17,9 @@ internal object GeminiClient {
                 .put("parts", parts))
         }
 
-        val body = JSONObject().put("contents", contents)
+        val body = JSONObject()
+            .put("contents", contents)
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 512).put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
         val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
