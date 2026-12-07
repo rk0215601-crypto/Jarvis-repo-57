@@ -5,8 +5,8 @@ A checked item means implementation code is present. Device-dependent features s
 ## AI assistant
 - [x] 01. Gemini AI chat (REST API integration; requires user API key)
 - [x] 02. Voice-to-voice conversation (Gemini Live bidirectional audio: microphone PCM input and streamed audio output; user-started session; device test pending)
-- [ ] 03. Hindi language support
-- [ ] 04. English language support
+- [x] 03. Hindi language support (Hindi speech recognition, Hindi TTS selection, and Hindi Gemini response preference; device test pending)
+- [x] 04. English language support (English speech recognition, English TTS selection, and English Gemini response preference; device test pending)
 - [ ] 05. Multi-language support
 - [ ] 06. Context-aware conversations
 - [ ] 07. Persistent chat history
@@ -39,6 +39,11 @@ A checked item means implementation code is present. Device-dependent features s
 - [ ] 28. Edit user messages
 - [ ] 29. Clear conversation
 - [ ] 30. Copy/share message actions
+
+## Language selection
+- Open the top-left menu and tap `Language: Hindi` / `Language: English` to switch the preferred language.
+- The preference is saved on-device and applies to speech recognition, Android text-to-speech, Gemini text replies, and newly started Gemini Live sessions.
+- Android must have the selected speech/TTS language installed and supported; device testing is still required.
 
 ## Voice-to-voice usage
 1. Add a Gemini API key in Jarvis → menu → Settings.
