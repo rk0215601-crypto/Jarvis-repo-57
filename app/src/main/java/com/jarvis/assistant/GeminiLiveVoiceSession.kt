@@ -63,7 +63,17 @@ internal class GeminiLiveVoiceSession(
                     .put("systemInstruction", JSONObject().put("parts",
                         org.json.JSONArray().put(JSONObject().put("text",
                             "You are Jarvis, a helpful voice assistant. Speak naturally and briefly. " +
-                            (if (preferredLanguage == "English") "Reply in clear, natural English unless the user requests another language. " else "Reply in natural Hindi (Devanagari) unless the user requests another language. ") +
+                            (when (preferredLanguage) {
+                                "Hindi" -> "Reply in Hindi. "
+                                "English" -> "Reply in English. "
+                                "Bengali" -> "Reply in Bengali. "
+                                "Spanish" -> "Reply in Spanish. "
+                                "French" -> "Reply in French. "
+                                "German" -> "Reply in German. "
+                                "Japanese" -> "Reply in Japanese. "
+                                "Arabic" -> "Reply in Arabic. "
+                                else -> "Detect the user's spoken language and reply in that language. "
+                            }) +
                             "Let the user interrupt you at any time."))))
                     .put("inputAudioTranscription", JSONObject())
                     .put("outputAudioTranscription", JSONObject())
