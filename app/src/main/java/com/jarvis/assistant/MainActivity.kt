@@ -102,7 +102,14 @@ class MainActivity : ComponentActivity() {
                 JarvisChatScreen(
                     apiKey = { getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("gemini_api_key", "") ?: "" },
                     saveApiKey = { key -> getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("gemini_api_key", key.trim()).apply() },
-                    speak = { text -> speechEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply") },
+                    speak = { text, language ->
+                    val locale = if (language == "English") Locale.US else Locale("hi", "IN")
+                    val availability = speechEngine?.setLanguage(locale)
+                    if (availability == TextToSpeech.LANG_MISSING_DATA || availability == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        speechEngine?.setLanguage(Locale.getDefault())
+                    }
+                    speechEngine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+                },
                     stopSpeaking = { speechEngine?.stop() }
                 )
             }
@@ -121,7 +128,7 @@ class MainActivity : ComponentActivity() {
 private fun JarvisChatScreen(
     apiKey: () -> String,
     saveApiKey: (String) -> Unit,
-    speak: (String) -> Unit,
+    speak: (String, String) -> Unit,
     stopSpeaking: () -> Unit
 ) {
     val context = LocalContext.current
@@ -138,6 +145,7 @@ private fun JarvisChatScreen(
     var searchQuery by remember { mutableStateOf("") }
     var settingsOpen by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf(apiKey()) }
+    var selectedLanguage by remember { mutableStateOf(context.getSharedPreferences("jarvis_settings", android.content.Context.MODE_PRIVATE).getString("language", "Hindi") ?: "Hindi") }
     var isLoading by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
     var voiceMode by remember { mutableStateOf(true) }
@@ -212,7 +220,7 @@ private fun JarvisChatScreen(
             messages.add(ChatMessage(phoneAction, false))
             input = ""
             status = phoneAction
-            if (voiceMode) speak(phoneAction)
+            if (voiceMode) speak(phoneAction, selectedLanguage)
             return
         }
         val appName = extractOpenAppCommand(clean)
@@ -222,7 +230,7 @@ private fun JarvisChatScreen(
             val launchResult = InstalledAppLauncher.open(context, appName)
             messages.add(ChatMessage(launchResult, false))
             status = launchResult
-            if (voiceMode) speak(launchResult)
+            if (voiceMode) speak(launchResult, selectedLanguage)
             return
         }
         val key = apiKey()
@@ -239,7 +247,7 @@ private fun JarvisChatScreen(
         val history = messages.toList()
         executor.execute {
             val answer = try {
-                GeminiClient.generate(key, history)
+                GeminiClient.generate(key, history, selectedLanguage)
             } catch (error: Exception) {
                 "Gemini error: ${error.message ?: "Please try again."}"
             }
@@ -247,7 +255,7 @@ private fun JarvisChatScreen(
                 messages.add(ChatMessage(answer, false))
                 isLoading = false
                 status = ""
-                if (voiceMode) speak(answer)
+                if (voiceMode) speak(answer, selectedLanguage)
             }
         }
     }
@@ -262,6 +270,7 @@ private fun JarvisChatScreen(
             } else {
                 val session = GeminiLiveVoiceSession(
                     apiKey = key,
+                    preferredLanguage = selectedLanguage,
                     onStatus = { message ->
                         uiHandler.post {
                             status = message
@@ -308,8 +317,8 @@ private fun JarvisChatScreen(
             status = "Listening…"
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (selectedLanguage == "English") "en-US" else "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (selectedLanguage == "English") "en-US" else "hi-IN")
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -464,6 +473,12 @@ private fun JarvisChatScreen(
                         DropdownMenuItem(text = { Text("🧠   Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("📱   Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
+                        DropdownMenuItem(text = { Text("🌐   Language: $selectedLanguage", color = MainText) }, onClick = {
+                            selectedLanguage = if (selectedLanguage == "Hindi") "English" else "Hindi"
+                            context.getSharedPreferences("jarvis_settings", android.content.Context.MODE_PRIVATE).edit().putString("language", selectedLanguage).apply()
+                            status = "Language set to $selectedLanguage."
+                            menuExpanded = false
+                        })
                         DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
                     }
