@@ -7,8 +7,8 @@ A checked item means implementation code is present. Device-dependent features s
 - [x] 02. Voice-to-voice conversation (Gemini Live bidirectional audio: microphone PCM input and streamed audio output; user-started session; device test pending)
 - [x] 03. Hindi language support (Hindi speech recognition, Hindi TTS selection, and Hindi Gemini response preference; device test pending)
 - [x] 04. English language support (English speech recognition, English TTS selection, and English Gemini response preference; device test pending)
-- [ ] 05. Multi-language support
-- [ ] 06. Context-aware conversations
+- [x] 05. Multi-language support (Hindi, English, Bengali, Spanish, French, German, Japanese, Arabic, plus Auto language detection; device language packs required)
+- [x] 06. Context-aware conversations (up to 30 recent chat messages plus relevant locally saved Jarvis memories are passed as context to Gemini)
 - [ ] 07. Persistent chat history
 - [ ] 08. New chat
 - [ ] 09. Streaming AI responses
@@ -41,6 +41,9 @@ A checked item means implementation code is present. Device-dependent features s
 - [ ] 30. Copy/share message actions
 
 ## Language selection
+- Select Auto, Hindi, English, Bengali, Spanish, French, German, Japanese, or Arabic from the language picker.
+- Auto mode asks Gemini to detect the latest user message language and answer in that language; speech recognition/TTS use the device default locale in Auto mode.
+- Context-aware replies use up to 30 recent messages and locally saved Jarvis memories when relevant.
 - Open the top-left menu and tap `Language: Hindi` / `Language: English` to switch the preferred language.
 - The preference is saved on-device and applies to speech recognition, Android text-to-speech, Gemini text replies, and newly started Gemini Live sessions.
 - Android must have the selected speech/TTS language installed and supported; device testing is still required.
