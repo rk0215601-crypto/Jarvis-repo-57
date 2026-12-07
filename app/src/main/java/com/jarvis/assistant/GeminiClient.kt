@@ -8,7 +8,7 @@ import java.net.URL
 internal object GeminiClient {
     private const val MODEL = "gemini-2.5-flash"
 
-    fun generate(apiKey: String, history: List<ChatMessage>): String {
+    fun generate(apiKey: String, history: List<ChatMessage>, preferredLanguage: String): String {
         val contents = JSONArray()
         history.takeLast(20).forEach { message ->
             val parts = JSONArray().put(JSONObject().put("text", message.text))
@@ -17,7 +17,13 @@ internal object GeminiClient {
                 .put("parts", parts))
         }
 
+        val languageInstruction = if (preferredLanguage == "English") {
+            "You are Jarvis. Reply in clear, natural English unless the user explicitly asks for another language."
+        } else {
+            "You are Jarvis. Reply in natural Hindi (Devanagari) unless the user explicitly asks for another language. Keep technical terms in English when helpful."
+        }
         val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", languageInstruction))))
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("maxOutputTokens", 512).put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
         val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection)
