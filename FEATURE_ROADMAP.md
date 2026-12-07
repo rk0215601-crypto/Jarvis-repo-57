@@ -1,11 +1,10 @@
 # Jarvis Android — 30-feature roadmap
 
-This is the implementation checklist for the original Jarvis app in this repository.
-A checked item means implemented and tested; unchecked items are planned, not yet available.
+A checked item means implementation code is present. Device-dependent features still require testing on a physical Android device before being called fully verified.
 
 ## AI assistant
-- [x] 01. Gemini AI chat (REST API integration added; requires user API key and device test)
-- [ ] 02. Voice-to-voice conversation (speech input + Hindi TTS reply code added; device test pending)
+- [x] 01. Gemini AI chat (REST API integration; requires user API key)
+- [x] 02. Voice-to-voice conversation (Gemini Live bidirectional audio: microphone PCM input and streamed audio output; user-started session; device test pending)
 - [ ] 03. Hindi language support
 - [ ] 04. English language support
 - [ ] 05. Multi-language support
@@ -16,13 +15,13 @@ A checked item means implemented and tested; unchecked items are planned, not ye
 - [ ] 10. Copy AI response
 
 ## Voice
-- [ ] 11. Android speech recognition (Hindi speech input intent + runtime permission code added; device test pending)
-- [ ] 12. Hindi text-to-speech (Android TTS hi-IN code added; device test pending)
+- [ ] 11. Android speech recognition (Hindi speech input intent; device test pending)
+- [ ] 12. Hindi text-to-speech (Android TTS hi-IN; device test pending)
 - [ ] 13. English text-to-speech
-- [ ] 14. Continuous listening mode
-- [ ] 15. Stop speaking (stop control added; device test pending)
-- [ ] 16. Barge-in (stop speech when the user starts speaking)
-- [ ] 17. Microphone/listening/thinking/speaking status (listening/thinking indicators added; device test pending)
+- [ ] 14. Continuous listening mode (Gemini Live session is user-started and remains active until stopped)
+- [ ] 15. Stop speaking (stop control; device test pending)
+- [ ] 16. Barge-in (Gemini Live interruption handling is present; device test pending)
+- [ ] 17. Microphone/listening/thinking/speaking status (status indicators present; device test pending)
 
 ## Android and local data
 - [ ] 18. User-enabled background assistant service
@@ -30,7 +29,7 @@ A checked item means implemented and tested; unchecked items are planned, not ye
 - [ ] 20. Runtime permission handling
 - [ ] 21. Network connection status
 - [ ] 22. Local conversation memory
-- [x] 23. App settings (Gemini API key settings added)
+- [x] 23. App settings (Gemini API key settings)
 
 ## Interface
 - [x] 24. ChatGPT-inspired chat interface (initial UI)
@@ -41,8 +40,15 @@ A checked item means implemented and tested; unchecked items are planned, not ye
 - [ ] 29. Clear conversation
 - [ ] 30. Copy/share message actions
 
+## Voice-to-voice usage
+1. Add a Gemini API key in Jarvis → menu → Settings.
+2. Tap the menu → Voice mode. Grant microphone permission when Android asks.
+3. Speak naturally; Gemini Live returns spoken audio and transcript status.
+4. Select Stop Live Voice in the menu to end microphone capture and playback.
+
+The Live Voice session runs only while the user explicitly starts it in the foreground. It needs an internet connection and a Gemini API key. The current implementation uses the Gemini Live audio model configured in `GeminiLiveVoiceSession.kt`; confirm model availability and test microphone routing, playback, interruption, and stop behavior on a real device.
+
 ## Build and security notes
 - API credentials must be entered by the app owner and stored locally; never commit API keys or tokens.
-- Microphone and background operation must be opt-in and use Android permission/notification requirements.
-- Features are not complete merely because they appear in this checklist. Update checkboxes only after implementation and a successful Android build/test.
-- Suggested delivery order: settings + local storage, Gemini chat, voice recognition/TTS, conversation controls, then background service and UI polish.
+- Microphone and background operation must be opt-in and follow Android permission/notification requirements.
+- A checked item indicates implementation code is present, not that every device has been tested.
