@@ -33,13 +33,13 @@ internal object GeminiClient {
             "Arabic" -> "Reply in natural Arabic, unless the user asks otherwise."
             else -> "Automatically detect the language of the user's latest message and reply in that same language. Support Hindi, English, Bengali, Spanish, French, German, Japanese, Arabic, and other languages."
         }
-        val memoryContext = savedMemories.takeLast(30).joinToString("\\n") { "- $it" }
+        val memoryContext = savedMemories.takeLast(30).joinToString("\n") { "- $it" }
         val contextInstruction = buildString {
             append("You are Jarvis, a helpful assistant. Use the recent conversation to understand references such as 'it', 'that', and follow-up requests. Do not ask the user to repeat details already present in the conversation. Be consistent with previous decisions. ")
-            if (memoryContext.isNotBlank()) append("\\nRelevant user-saved memory (use only when relevant):\\n").append(memoryContext)
+            if (memoryContext.isNotBlank()) append("\nRelevant user-saved memory (use only when relevant):\n").append(memoryContext)
         }
         val body = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "$contextInstruction\\n$languageInstruction"))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "$contextInstruction\n$languageInstruction"))))
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("maxOutputTokens", 512).put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
         val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection)
