@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class GeminiLiveVoiceSession(
     private val apiKey: String,
+    private val preferredLanguage: String,
     private val onStatus: (String) -> Unit,
     private val onTranscript: (String) -> Unit
 ) {
@@ -62,7 +63,7 @@ internal class GeminiLiveVoiceSession(
                     .put("systemInstruction", JSONObject().put("parts",
                         org.json.JSONArray().put(JSONObject().put("text",
                             "You are Jarvis, a helpful voice assistant. Speak naturally and briefly. " +
-                            "Reply in Hindi or Hinglish when the user speaks Hindi/Hinglish; otherwise match the user's language. " +
+                            (if (preferredLanguage == "English") "Reply in clear, natural English unless the user requests another language. " else "Reply in natural Hindi (Devanagari) unless the user requests another language. ") +
                             "Let the user interrupt you at any time."))))
                     .put("inputAudioTranscription", JSONObject())
                     .put("outputAudioTranscription", JSONObject())
