@@ -72,6 +72,18 @@ internal data class ChatMessage(val text: String, val fromUser: Boolean)
 
 internal data class ChatSession(val id: String, val title: String, val updatedAt: Long, val messages: List<ChatMessage>)
 
+private fun languageLocaleTag(language: String): String = when (language) {
+    "Hindi" -> "hi-IN"
+    "English" -> "en-US"
+    "Bengali" -> "bn-IN"
+    "Spanish" -> "es-ES"
+    "French" -> "fr-FR"
+    "German" -> "de-DE"
+    "Japanese" -> "ja-JP"
+    "Arabic" -> "ar-SA"
+    else -> Locale.getDefault().toLanguageTag()
+}
+
 private fun extractOpenAppCommand(message: String): String? {
     val text = message.trim()
     val patterns = listOf(
@@ -103,7 +115,7 @@ class MainActivity : ComponentActivity() {
                     apiKey = { getSharedPreferences("jarvis_settings", MODE_PRIVATE).getString("gemini_api_key", "") ?: "" },
                     saveApiKey = { key -> getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit().putString("gemini_api_key", key.trim()).apply() },
                     speak = { text, language ->
-                    val locale = if (language == "English") Locale.US else Locale("hi", "IN")
+                    val locale = Locale.forLanguageTag(languageLocaleTag(language))
                     val availability = speechEngine?.setLanguage(locale)
                     if (availability == TextToSpeech.LANG_MISSING_DATA || availability == TextToSpeech.LANG_NOT_SUPPORTED) {
                         speechEngine?.setLanguage(Locale.getDefault())
@@ -139,6 +151,7 @@ private fun JarvisChatScreen(
     var drawerOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var languageMenuOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var memoryOpen by remember { mutableStateOf(false) }
     var phoneControlHelp by remember { mutableStateOf(false) }
@@ -247,7 +260,7 @@ private fun JarvisChatScreen(
         val history = messages.toList()
         executor.execute {
             val answer = try {
-                GeminiClient.generate(key, history, selectedLanguage)
+                GeminiClient.generate(key, history, selectedLanguage, JarvisMemory.load(context))
             } catch (error: Exception) {
                 "Gemini error: ${error.message ?: "Please try again."}"
             }
@@ -317,8 +330,8 @@ private fun JarvisChatScreen(
             status = "Listening…"
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (selectedLanguage == "English") "en-US" else "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (selectedLanguage == "English") "en-US" else "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocaleTag(selectedLanguage))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageLocaleTag(selectedLanguage))
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -341,8 +354,8 @@ private fun JarvisChatScreen(
             status = "Listening…"
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocaleTag(selectedLanguage))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageLocaleTag(selectedLanguage))
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -353,6 +366,28 @@ private fun JarvisChatScreen(
         } else {
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    if (languageMenuOpen) {
+        AlertDialog(
+            onDismissRequest = { languageMenuOpen = false },
+            title = { Text("Choose Jarvis language") },
+            text = {
+                Column {
+                    listOf("Auto", "Hindi", "English", "Bengali", "Spanish", "French", "German", "Japanese", "Arabic").forEach { language ->
+                        Text(language, color = if (selectedLanguage == language) Accent else MainText,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedLanguage = language
+                                context.getSharedPreferences("jarvis_settings", android.content.Context.MODE_PRIVATE)
+                                    .edit().putString("language", language).apply()
+                                languageMenuOpen = false
+                                status = "Language set to $language."
+                            }.padding(vertical = 9.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { languageMenuOpen = false }) { Text("Close") } }
+        )
     }
 
     if (searchOpen) {
@@ -473,12 +508,7 @@ private fun JarvisChatScreen(
                         DropdownMenuItem(text = { Text("🧠   Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("📱   Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("🌐   Language: $selectedLanguage", color = MainText) }, onClick = {
-                            selectedLanguage = if (selectedLanguage == "Hindi") "English" else "Hindi"
-                            context.getSharedPreferences("jarvis_settings", android.content.Context.MODE_PRIVATE).edit().putString("language", selectedLanguage).apply()
-                            status = "Language set to $selectedLanguage."
-                            menuExpanded = false
-                        })
+                        DropdownMenuItem(text = { Text("🌐   Language: $selectedLanguage", color = MainText) }, onClick = { menuExpanded = false; languageMenuOpen = true })
                         DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
                     }
