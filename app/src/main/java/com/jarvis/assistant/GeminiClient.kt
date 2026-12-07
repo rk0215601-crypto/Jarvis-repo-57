@@ -8,22 +8,38 @@ import java.net.URL
 internal object GeminiClient {
     private const val MODEL = "gemini-2.5-flash"
 
-    fun generate(apiKey: String, history: List<ChatMessage>, preferredLanguage: String): String {
+    fun generate(
+        apiKey: String,
+        history: List<ChatMessage>,
+        preferredLanguage: String,
+        savedMemories: List<String>
+    ): String {
         val contents = JSONArray()
-        history.takeLast(20).forEach { message ->
+        history.takeLast(30).forEach { message ->
             val parts = JSONArray().put(JSONObject().put("text", message.text))
             contents.put(JSONObject()
                 .put("role", if (message.fromUser) "user" else "model")
                 .put("parts", parts))
         }
 
-        val languageInstruction = if (preferredLanguage == "English") {
-            "You are Jarvis. Reply in clear, natural English unless the user explicitly asks for another language."
-        } else {
-            "You are Jarvis. Reply in natural Hindi (Devanagari) unless the user explicitly asks for another language. Keep technical terms in English when helpful."
+        val languageInstruction = when (preferredLanguage) {
+            "Hindi" -> "Reply in natural Hindi (Devanagari), unless the user asks otherwise."
+            "English" -> "Reply in clear, natural English, unless the user asks otherwise."
+            "Bengali" -> "Reply in natural Bengali, unless the user asks otherwise."
+            "Spanish" -> "Reply in natural Spanish, unless the user asks otherwise."
+            "French" -> "Reply in natural French, unless the user asks otherwise."
+            "German" -> "Reply in natural German, unless the user asks otherwise."
+            "Japanese" -> "Reply in natural Japanese, unless the user asks otherwise."
+            "Arabic" -> "Reply in natural Arabic, unless the user asks otherwise."
+            else -> "Automatically detect the language of the user's latest message and reply in that same language. Support Hindi, English, Bengali, Spanish, French, German, Japanese, Arabic, and other languages."
+        }
+        val memoryContext = savedMemories.takeLast(30).joinToString("\\n") { "- $it" }
+        val contextInstruction = buildString {
+            append("You are Jarvis, a helpful assistant. Use the recent conversation to understand references such as 'it', 'that', and follow-up requests. Do not ask the user to repeat details already present in the conversation. Be consistent with previous decisions. ")
+            if (memoryContext.isNotBlank()) append("\\nRelevant user-saved memory (use only when relevant):\\n").append(memoryContext)
         }
         val body = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", languageInstruction))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "$contextInstruction\\n$languageInstruction"))))
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("maxOutputTokens", 512).put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
         val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection)
