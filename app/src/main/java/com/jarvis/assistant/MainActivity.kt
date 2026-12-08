@@ -85,9 +85,17 @@ private fun languageLocaleTag(language: String): String = when (language) {
     else -> Locale.getDefault().toLanguageTag()
 }
 
-private fun isStopLiveVoiceCommand(message: String): Boolean = message.trim().lowercase(Locale.ROOT).let { text ->
-    text in setOf("stop", "stop voice", "stop live voice", "turn off voice chat", "voice chat off", "jarvis stop", "jarvis stop listening", "jarvis voice chat band karo", "voice chat band karo", "band ho jao", "bas jarvis") ||
-        text.contains("stop live voice") || text.contains("voice chat band") || text.contains("voice chat off") || text.contains("listening band")
+private fun isStopLiveVoiceCommand(message: String): Boolean {
+    val text = message.trim().lowercase(Locale.ROOT)
+        .removePrefix("you:").removePrefix("jarvis,").trim()
+        .trimEnd('.', '!', '?')
+    return text in setOf(
+        "stop", "stop voice", "stop live voice", "turn off voice chat", "voice chat off",
+        "jarvis stop", "jarvis stop listening", "voice chat band karo", "voice chat band kar do",
+        "live voice band karo", "band karo", "band kar do", "ruk jao", "bas jarvis"
+    ) || text.contains("stop live voice") || text.contains("voice chat band") ||
+        text.contains("voice chat off") || text.contains("listening band") ||
+        text.contains("live voice band")
 }
 
 private fun extractOpenAppCommand(message: String): String? {
@@ -288,6 +296,7 @@ private fun JarvisChatScreen(
                 status = "Add your Gemini API key in Settings first."
             } else {
                 val session = GeminiLiveVoiceSession(
+                    context = context,
                     apiKey = key,
                     preferredLanguage = selectedLanguage,
                     onStatus = { message ->
@@ -704,12 +713,14 @@ private fun Composer(
         }
         Spacer(Modifier.width(5.dp))
         Box(
-            modifier = Modifier.size(42.dp)
-                .background(if (liveVoiceOn) Color(0xFF1677FF) else Color(0xFFE5E7EB), CircleShape)
+            modifier = Modifier.width(58.dp).height(42.dp)
+                .background(if (liveVoiceOn) Color(0xFF1677FF) else Color(0xFFE8F1FF), RoundedCornerShape(22.dp))
                 .combinedClickable(onClick = onLiveVoiceToggle, onDoubleClick = onLiveVoiceStop),
             contentAlignment = Alignment.Center
         ) {
-            Text(if (liveVoiceOn) "●" else "◉", color = if (liveVoiceOn) Color.White else Color(0xFF1677FF), fontSize = 19.sp)
+            Text(if (liveVoiceOn) "● LIVE" else "◉ LIVE",
+                color = if (liveVoiceOn) Color.White else Color(0xFF1677FF),
+                fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(5.dp))
         Box(
