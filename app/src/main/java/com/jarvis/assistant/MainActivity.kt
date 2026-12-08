@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +83,11 @@ private fun languageLocaleTag(language: String): String = when (language) {
     "Japanese" -> "ja-JP"
     "Arabic" -> "ar-SA"
     else -> Locale.getDefault().toLanguageTag()
+}
+
+private fun isStopLiveVoiceCommand(message: String): Boolean = message.trim().lowercase(Locale.ROOT).let { text ->
+    text in setOf("stop", "stop voice", "stop live voice", "turn off voice chat", "voice chat off", "jarvis stop", "jarvis stop listening", "jarvis voice chat band karo", "voice chat band karo", "band ho jao", "bas jarvis") ||
+        text.contains("stop live voice") || text.contains("voice chat band") || text.contains("voice chat off") || text.contains("listening band")
 }
 
 private fun extractOpenAppCommand(message: String): String? {
@@ -293,7 +299,14 @@ private fun JarvisChatScreen(
                             }
                         }
                     },
-                    onTranscript = { line -> uiHandler.post { status = line } }
+                    onTranscript = { line -> uiHandler.post {
+                        if (isStopLiveVoiceCommand(line)) {
+                            liveSession?.stop()
+                            liveSession = null
+                            liveVoiceOn = false
+                            status = "Live Voice stopped by voice command."
+                        } else status = line
+                    } }
                 )
                 liveSession = session
                 liveVoiceOn = true
@@ -547,6 +560,14 @@ private fun JarvisChatScreen(
                 onSend = { submitMessage(input) },
                 onMic = { startVoiceInput() },
                 onStopSpeech = { stopSpeaking() },
+                liveVoiceOn = liveVoiceOn,
+                onLiveVoiceToggle = { toggleLiveVoice() },
+                onLiveVoiceStop = {
+                    liveSession?.stop()
+                    liveSession = null
+                    liveVoiceOn = false
+                    status = "Live Voice stopped."
+                },
                 voiceMode = voiceMode,
                 onVoiceModeChange = { voiceMode = it }
             )
@@ -646,6 +667,9 @@ private fun Composer(
     onSend: () -> Unit,
     onMic: () -> Unit,
     onStopSpeech: () -> Unit,
+    liveVoiceOn: Boolean,
+    onLiveVoiceToggle: () -> Unit,
+    onLiveVoiceStop: () -> Unit,
     voiceMode: Boolean,
     onVoiceModeChange: (Boolean) -> Unit
 ) {
@@ -677,6 +701,15 @@ private fun Composer(
             contentAlignment = Alignment.Center
         ) {
             Text("🎙", fontSize = 20.sp)
+        }
+        Spacer(Modifier.width(5.dp))
+        Box(
+            modifier = Modifier.size(42.dp)
+                .background(if (liveVoiceOn) Color(0xFF1677FF) else Color(0xFFE5E7EB), CircleShape)
+                .combinedClickable(onClick = onLiveVoiceToggle, onDoubleClick = onLiveVoiceStop),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (liveVoiceOn) "●" else "◉", color = if (liveVoiceOn) Color.White else Color(0xFF1677FF), fontSize = 19.sp)
         }
         Spacer(Modifier.width(5.dp))
         Box(
