@@ -321,7 +321,7 @@ private fun JarvisChatScreen(
                             liveSession?.stop()
                             liveSession = null
                             liveVoiceOn = false
-                            status = "Live Voice stopped by voice command."
+                            status = "Voice chat stopped by voice command."
                         } else status = line
                     } }
                 )
@@ -330,7 +330,7 @@ private fun JarvisChatScreen(
                 session.start()
             }
         } else {
-            status = "Microphone permission is needed for Live Voice."
+            status = "Microphone permission is needed for voice chat."
         }
     }
 
