@@ -111,7 +111,9 @@ internal class GeminiLiveVoiceSession(
                             JSONArray().put(JSONObject().put("text", instruction))))
                         .put("inputAudioTranscription", JSONObject())
                         .put("outputAudioTranscription", JSONObject())
-                    webSocket.send(JSONObject().put("setup", setup).toString())
+                    if (!webSocket.send(JSONObject().put("setup", setup).toString())) {
+                        stopWithStatus("Could not start voice chat: setup message was not sent.")
+                    }
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -164,11 +166,13 @@ internal class GeminiLiveVoiceSession(
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    stopWithStatus("Live connection lost: ${t.message ?: "network error"}")
+                    val detail = t.message ?: response?.message ?: "network error"
+                    val code = response?.code?.let { " (HTTP $it)" }.orEmpty()
+                    stopWithStatus("Voice chat connection failed$code: $detail")
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    stopWithStatus("Live voice disconnected.")
+                    stopWithStatus("Voice chat disconnected.")
                 }
             })
         } catch (error: Exception) {
