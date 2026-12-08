@@ -61,12 +61,12 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
-private val AppBackground = Color(0xFF212121)
-private val Panel = Color(0xFF2F2F2F)
-private val PanelLight = Color(0xFF3A3A3A)
-private val MainText = Color(0xFFF4F4F4)
-private val MutedText = Color(0xFFAAAAAA)
-private val Accent = Color(0xFFB7E4D2)
+private val AppBackground = Color(0xFFFFFFFF)
+private val Panel = Color(0xFFF3F3F3)
+private val PanelLight = Color(0xFFEDEDED)
+private val MainText = Color(0xFF171717)
+private val MutedText = Color(0xFF777777)
+private val Accent = Color(0xFF171717)
 
 internal data class ChatMessage(val text: String, val fromUser: Boolean)
 
@@ -499,26 +499,24 @@ private fun JarvisChatScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Text("☰", color = MainText, fontSize = 24.sp,
+                    modifier = Modifier.clickable { drawerOpen = true }.padding(8.dp))
+                Spacer(Modifier.weight(1f))
                 Box {
-                    Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { drawerOpen = true }.padding(8.dp))
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Panel)) {
-                        DropdownMenuItem(text = { Text("✎   New chat", color = MainText) }, onClick = { startNewChat(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("⌕   Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("🧠   Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("📱   Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("🌐   Language: $selectedLanguage", color = MainText) }, onClick = { menuExpanded = false; languageMenuOpen = true })
-                        DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
+                    Text("⋮", color = MainText, fontSize = 27.sp,
+                        modifier = Modifier.clickable { menuExpanded = true }.padding(horizontal = 10.dp, vertical = 6.dp))
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Color.White)) {
+                        DropdownMenuItem(text = { Text("New chat", color = MainText) }, onClick = { startNewChat(); menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "Stop Live Voice" else "Voice Chat", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Language: $selectedLanguage", color = MainText) }, onClick = { menuExpanded = false; languageMenuOpen = true })
+                        DropdownMenuItem(text = { Text("Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (voiceMode) "Voice replies: On" else "Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Jarvis", color = MainText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(6.dp))
-                    Text("⌄", color = MutedText, fontSize = 18.sp)
-                }
-                Text("✎", color = MainText, fontSize = 23.sp, modifier = Modifier.clickable { startNewChat() }.padding(8.dp))
             }
 
             if (messages.isEmpty()) {
@@ -530,18 +528,7 @@ private fun JarvisChatScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 20.dp, bottom = 20.dp)
                 ) { items(messages) { message ->
-                    MessageBubble(
-                        message = message,
-                        onCopy = { value ->
-                            val clipboard = context.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis message", value))
-                            status = "Copied to clipboard."
-                        },
-                        onShare = { value ->
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, value) }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share message"))
-                        }
-                    )
+                    MessageBubble(message = message)
                 } }
             }
 
@@ -630,21 +617,24 @@ private fun SuggestionCard(title: String, subtitle: String, onClick: () -> Unit)
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = if (message.fromUser) Alignment.End else Alignment.Start) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
-            if (!message.fromUser) {
-                Box(modifier = Modifier.padding(top = 3.dp, end = 9.dp).size(29.dp).background(Color(0xFF343F3A), CircleShape), contentAlignment = Alignment.Center) {
-                    Text("✦", color = Accent, fontSize = 17.sp)
-                }
-            }
-            Text(text = message.text, color = MainText, fontSize = 15.sp, lineHeight = 23.sp,
-                modifier = Modifier.fillMaxWidth(0.88f).background(if (message.fromUser) PanelLight else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 12.dp))
-        }
-        Row(modifier = Modifier.fillMaxWidth(0.88f).padding(top = 3.dp), horizontalArrangement = Arrangement.End) {
-            Text("Copy", color = MutedText, fontSize = 11.sp, modifier = Modifier.clickable { onCopy(message.text) }.padding(horizontal = 8.dp, vertical = 5.dp))
-            Text("Share", color = MutedText, fontSize = 11.sp, modifier = Modifier.clickable { onShare(message.text) }.padding(horizontal = 8.dp, vertical = 5.dp))
-        }
+private fun MessageBubble(message: ChatMessage) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (message.fromUser) Alignment.End else Alignment.Start
+    ) {
+        Text(
+            text = message.text,
+            color = MainText,
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            modifier = Modifier
+                .fillMaxWidth(if (message.fromUser) 0.86f else 1f)
+                .background(
+                    if (message.fromUser) Color(0xFFF1F1F1) else Color.Transparent,
+                    RoundedCornerShape(22.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        )
     }
 }
 
@@ -659,33 +649,49 @@ private fun Composer(
     voiceMode: Boolean,
     onVoiceModeChange: (Boolean) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(Panel, RoundedCornerShape(26.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .background(Color(0xFFF3F3F3), RoundedCornerShape(30.dp))
+            .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         BasicTextField(
-            value = value, onValueChange = onValueChange, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            textStyle = TextStyle(color = MainText, fontSize = 16.sp), minLines = 1, maxLines = 5,
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            modifier = Modifier.weight(1f).padding(vertical = 9.dp),
+            textStyle = TextStyle(color = MainText, fontSize = 16.sp),
+            minLines = 1,
+            maxLines = 5,
             decorationBox = { innerTextField ->
                 Box {
-                    if (value.isEmpty()) Text("Message Jarvis", color = MutedText, fontSize = 16.sp)
+                    if (value.isEmpty()) Text("Ask anything", color = MutedText, fontSize = 16.sp)
                     innerTextField()
                 }
             }
         )
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (voiceMode) "Voice on" else "Voice off", color = MutedText, fontSize = 12.sp,
-                    modifier = Modifier.clickable { onVoiceModeChange(!voiceMode); if (!voiceMode) onStopSpeech() }.padding(end = 12.dp))
-                Text("Stop", color = MutedText, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onStopSpeech))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(40.dp).background(Color(0xFF3B5148), CircleShape).clickable(onClick = onMic), contentAlignment = Alignment.Center) {
-                    Text("🎙", fontSize = 19.sp)
-                }
-                Spacer(Modifier.width(9.dp))
-                Box(modifier = Modifier.size(40.dp).background(if (value.isNotBlank() && enabled) Accent else PanelLight, CircleShape).clickable(enabled = enabled, onClick = onSend), contentAlignment = Alignment.Center) {
-                    Text("↑", color = Color(0xFF202020), fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+        Box(
+            modifier = Modifier.size(42.dp).clickable(onClick = onMic),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("🎙", fontSize = 20.sp)
+        }
+        Spacer(Modifier.width(5.dp))
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .background(Color.Black, CircleShape)
+                .clickable(enabled = enabled && value.isNotBlank(), onClick = onSend),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                if (value.isNotBlank()) "↑" else "〰",
+                color = Color.White,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
