@@ -556,8 +556,9 @@ private fun JarvisChatScreen(
 
             if (isLoading || isListening || status.isNotBlank()) {
                 Text(
-                    text = when { liveVoiceOn -> "● Live Voice"; isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
-                    color = if (isListening) Accent else MutedText, fontSize = 12.sp,
+                    text = when { liveVoiceOn -> "● Live Voice • Speak naturally"; isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
+                    color = if (liveVoiceOn) Color(0xFF1677FF) else if (isListening) Color(0xFF1677FF) else MutedText,
+                    fontSize = 12.sp, fontWeight = if (liveVoiceOn) FontWeight.SemiBold else FontWeight.Normal,
                     modifier = Modifier.fillMaxWidth().padding(start = 22.dp, bottom = 7.dp)
                 )
             }
