@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jarvis_accessibility_description">Allows Jarvis to read visible interface labels and perform actions only when you explicitly ask.</string>
+</resources>
