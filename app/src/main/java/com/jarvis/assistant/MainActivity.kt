@@ -70,11 +70,11 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
-private val AppBackground = Color(0xFFFFFFFF)
-private val Panel = Color(0xFFF5F5F2)
-private val PanelLight = Color(0xFFECECE8)
+private val AppBackground = Color(0xFFFCFCFD)
+private val Panel = Color(0xFFF6F7F8)
+private val PanelLight = Color(0xFFF0F2F4)
 private val MainText = Color(0xFF202124)
-private val MutedText = Color(0xFF777777)
+private val MutedText = Color(0xFF6B7280)
 private val Accent = Color(0xFF202124)
 
 internal data class ChatMessage(val text: String, val fromUser: Boolean)
@@ -541,7 +541,7 @@ private fun JarvisChatScreen(
                         DropdownMenuItem(text = { Text("Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text("Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "Stop Live Voice" else "Voice Chat", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "Stop voice chat" else "Voice chat", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
                         DropdownMenuItem(text = { Text("Language: $selectedLanguage", color = MainText) }, onClick = { menuExpanded = false; languageMenuOpen = true })
                         DropdownMenuItem(text = { Text("Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (voiceMode) "Voice replies: On" else "Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
@@ -618,7 +618,7 @@ private fun JarvisChatScreen(
 @Composable
 private fun WelcomeContent(onSuggestionClick: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(modifier = Modifier.size(62.dp).background(Color(0xFFF0F0EC), CircleShape), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(62.dp).background(Color(0xFFF1F3F5), CircleShape), contentAlignment = Alignment.Center) {
             Text("✦", color = Color(0xFF202124), fontSize = 34.sp)
         }
         Spacer(Modifier.height(20.dp))
@@ -636,7 +636,7 @@ private fun WelcomeContent(onSuggestionClick: (String) -> Unit, modifier: Modifi
 
 @Composable
 private fun SuggestionCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).border(1.dp, Color(0xFFEAEAE6), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).border(1.dp, Color(0xFFE7E9ED), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = MainText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(3.dp))
@@ -660,7 +660,7 @@ private fun MessageBubble(message: ChatMessage) {
             modifier = Modifier
                 .fillMaxWidth(if (message.fromUser) 0.86f else 1f)
                 .background(
-                    if (message.fromUser) Color(0xFFF2F2EF) else Color.Transparent,
+                    if (message.fromUser) Color(0xFFF1F3F5) else Color.Transparent,
                     RoundedCornerShape(22.dp)
                 )
                 .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -682,8 +682,8 @@ private fun Composer(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
-            .background(Color(0xFFF7F7F4), RoundedCornerShape(28.dp))
-            .border(1.dp, Color(0xFFE7E7E2), RoundedCornerShape(28.dp))
+            .background(Color(0xFFFFFFFF), RoundedCornerShape(28.dp))
+            .border(1.dp, Color(0xFFE3E6EA), RoundedCornerShape(28.dp))
             .padding(start = 18.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -705,7 +705,8 @@ private fun Composer(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .background(Color(0xFFEDEDE9), CircleShape)
+                .background(Color(0xFFF1F3F5), CircleShape)
+                .border(1.dp, Color(0xFFE6E9ED), CircleShape)
                 .clickable(onClick = onMic),
             contentAlignment = Alignment.Center
         ) {
@@ -713,21 +714,21 @@ private fun Composer(
                 imageVector = Icons.Filled.Mic,
                 contentDescription = "Voice input",
                 tint = Color(0xFF303134),
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(23.dp)
             )
         }
         Spacer(Modifier.width(7.dp))
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .background(if (liveVoiceOn) Color(0xFFE3EDFF) else Color(0xFFEDEDE9), CircleShape)
+                .background(if (liveVoiceOn) Color(0xFFE8F0FE) else Color(0xFF202124), CircleShape)
                 .clickable(onClick = onLiveVoiceToggle),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (liveVoiceOn) Icons.Filled.Stop else Icons.Filled.Headphones,
                 contentDescription = if (liveVoiceOn) "Stop voice chat" else "Start voice chat",
-                tint = if (liveVoiceOn) Color(0xFF1769D2) else Color(0xFF303134),
+                tint = if (liveVoiceOn) Color(0xFF1769D2) else Color.White,
                 modifier = Modifier.size(22.dp)
             )
         }
