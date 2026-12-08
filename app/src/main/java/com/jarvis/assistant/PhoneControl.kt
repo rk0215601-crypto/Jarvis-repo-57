@@ -27,6 +27,15 @@ internal object PhoneControl {
                 "open bluetooth settings", "bluetooth settings kholo" -> open(context, Settings.ACTION_BLUETOOTH_SETTINGS, "Opening Bluetooth settings.")
                 "open display settings", "display settings kholo" -> open(context, Settings.ACTION_DISPLAY_SETTINGS, "Opening Display settings.")
                 "open sound settings", "sound settings kholo" -> open(context, Settings.ACTION_SOUND_SETTINGS, "Opening Sound settings.")
+                "enable accessibility", "accessibility kholo", "accessibility settings" -> open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS, "Enable Jarvis UI Assistant in Accessibility settings.")
+                "start screen sharing", "share screen", "screen share chalu karo" -> {
+                    context.startActivity(Intent(context, ScreenShareActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Android will ask you to approve screen sharing."
+                }
+                "stop screen sharing", "screen share band karo" -> {
+                    ScreenCaptureService.stop(context)
+                    "Screen sharing stopped."
+                }
                 else -> null
             }
         } catch (_: Exception) {
