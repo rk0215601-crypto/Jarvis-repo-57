@@ -61,12 +61,12 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
-private val AppBackground = Color(0xFF212121)
-private val Panel = Color(0xFF2F2F2F)
-private val PanelLight = Color(0xFF3A3A3A)
-private val MainText = Color(0xFFF4F4F4)
-private val MutedText = Color(0xFFAAAAAA)
-private val Accent = Color(0xFFB7E4D2)
+private val AppBackground = Color(0xFFFFFCFD)
+private val Panel = Color(0xFFFFF5F7)
+private val PanelLight = Color(0xFFFFE8ED)
+private val MainText = Color(0xFF17151A)
+private val MutedText = Color(0xFF666273)
+private val Accent = Color(0xFFE50924)
 
 internal data class ChatMessage(val text: String, val fromUser: Boolean)
 
@@ -149,6 +149,7 @@ private fun JarvisChatScreen(
     var activeChatId by remember { mutableStateOf(savedChats.firstOrNull()?.id ?: UUID.randomUUID().toString()) }
     val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(savedChats.firstOrNull()?.messages.orEmpty()) } }
     var drawerOpen by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("Home") }
     var input by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var languageMenuOpen by remember { mutableStateOf(false) }
@@ -494,32 +495,50 @@ private fun JarvisChatScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box {
-                    Text("☰", color = MainText, fontSize = 24.sp, modifier = Modifier.clickable { drawerOpen = true }.padding(8.dp))
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(Panel)) {
-                        DropdownMenuItem(text = { Text("✎   New chat", color = MainText) }, onClick = { startNewChat(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("⌕   Search chats", color = MainText) }, onClick = { searchOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("◷   Chat history", color = MainText) }, onClick = { drawerOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("🧠   Memory", color = MainText) }, onClick = { memoryOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("📱   Phone Control", color = MainText) }, onClick = { phoneControlHelp = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (liveVoiceOn) "◉   Stop Live Voice" else "◉   Voice mode", color = MainText) }, onClick = { toggleLiveVoice(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("🌐   Language: $selectedLanguage", color = MainText) }, onClick = { menuExpanded = false; languageMenuOpen = true })
-                        DropdownMenuItem(text = { Text("⚙   Settings", color = MainText) }, onClick = { keyDraft = apiKey(); settingsOpen = true; menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (voiceMode) "◖   Voice replies: On" else "◖   Voice replies: Off", color = MainText) }, onClick = { voiceMode = !voiceMode; if (!voiceMode) stopSpeaking(); menuExpanded = false })
-                    }
+            if (selectedTab == "Home") {
+                JarvisHomeContent(onSettings = { keyDraft = apiKey(); settingsOpen = true })
+            } else if (selectedTab == "Profile") {
+                JarvisProfileContent()
+            } else if (selectedTab == "Settings") {
+                JarvisSettingsContent(onApiSettings = { keyDraft = apiKey(); settingsOpen = true }, onLanguage = { languageMenuOpen = true })
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("←", color = MainText, fontSize = 27.sp, modifier = Modifier.clickable { selectedTab = "Home" }.padding(6.dp))
+                    Text("Chat", color = MainText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("＋", color = Accent, fontSize = 25.sp, modifier = Modifier.clickable { startNewChat() }.padding(6.dp))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Jarvis", color = MainText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(6.dp))
-                    Text("⌄", color = MutedText, fontSize = 18.sp)
-                }
-                Text("✎", color = MainText, fontSize = 23.sp, modifier = Modifier.clickable { startNewChat() }.padding(8.dp))
             }
+
+            if (selectedTab == "Chat" && messages.isEmpty()) {
+                WelcomeContent(onSuggestionClick = { input = it }, modifier = Modifier.weight(1f))
+            } else if (selectedTab == "Chat") {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 20.dp, bottom = 20.dp)
+                ) { items(messages) { message ->
+                    MessageBubble(
+                        message = message,
+                        onCopy = { value ->
+                            val clipboard = context.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis message", value))
+                            status = "Copied to clipboard."
+                        },
+                        onShare = { value ->
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, value) }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share message"))
+                        }
+                    )
+                } }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+
 
             if (messages.isEmpty()) {
                 WelcomeContent(onSuggestionClick = { input = it }, modifier = Modifier.weight(1f))
@@ -545,26 +564,38 @@ private fun JarvisChatScreen(
                 } }
             }
 
-            if (isLoading || isListening || status.isNotBlank()) {
-                Text(
-                    text = when { liveVoiceOn -> "● Live Voice"; isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
-                    color = if (isListening) Accent else MutedText, fontSize = 12.sp,
-                    modifier = Modifier.fillMaxWidth().padding(start = 22.dp, bottom = 7.dp)
+            if (selectedTab == "Chat") {
+                if (isLoading || isListening || status.isNotBlank()) {
+                    Text(
+                        text = when { liveVoiceOn -> "● Live Voice"; isListening -> "● Listening…"; isLoading -> "✦ Jarvis is thinking…"; else -> status },
+                        color = if (isListening) Accent else MutedText, fontSize = 12.sp,
+                        modifier = Modifier.fillMaxWidth().padding(start = 22.dp, bottom = 7.dp)
+                    )
+                }
+                Composer(
+                    value = input,
+                    onValueChange = { input = it },
+                    enabled = !isLoading,
+                    onSend = { submitMessage(input) },
+                    onMic = { startVoiceInput() },
+                    onStopSpeech = { stopSpeaking() },
+                    voiceMode = voiceMode,
+                    onVoiceModeChange = { voiceMode = it }
                 )
+                Text("Jarvis can make mistakes. Check important information.", color = Color(0xFF85808A), fontSize = 10.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 7.dp, start = 12.dp, end = 12.dp))
             }
 
-            Composer(
-                value = input,
-                onValueChange = { input = it },
-                enabled = !isLoading,
-                onSend = { submitMessage(input) },
-                onMic = { startVoiceInput() },
-                onStopSpeech = { stopSpeaking() },
-                voiceMode = voiceMode,
-                onVoiceModeChange = { voiceMode = it }
-            )
-            Text("Jarvis can make mistakes. Check important information.", color = Color(0xFF858585), fontSize = 11.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp, start = 12.dp, end = 12.dp))
+            JarvisBottomNavigation(selected = selectedTab, onSelect = { tab ->
+                selectedTab = tab
+                if (tab == "Mic") {
+                    selectedTab = "Home"
+                    toggleLiveVoice()
+                } else if (tab == "Chat") {
+                    status = ""
+                }
+            })
+
         }
         if (drawerOpen) {
             Box(modifier = Modifier.fillMaxSize().background(Color(0x99000000)).clickable { drawerOpen = false })
