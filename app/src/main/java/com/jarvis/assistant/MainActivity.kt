@@ -496,11 +496,11 @@ private fun JarvisChatScreen(
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (selectedTab == "Home") {
-                JarvisHomeContent(onSettings = { keyDraft = apiKey(); settingsOpen = true })
+                JarvisHomeContent(onSettings = { keyDraft = apiKey(); settingsOpen = true }, modifier = Modifier.weight(1f))
             } else if (selectedTab == "Profile") {
-                JarvisProfileContent()
+                JarvisProfileContent(modifier = Modifier.weight(1f))
             } else if (selectedTab == "Settings") {
-                JarvisSettingsContent(onApiSettings = { keyDraft = apiKey(); settingsOpen = true }, onLanguage = { languageMenuOpen = true })
+                JarvisSettingsContent(onApiSettings = { keyDraft = apiKey(); settingsOpen = true }, onLanguage = { languageMenuOpen = true }, modifier = Modifier.weight(1f))
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
