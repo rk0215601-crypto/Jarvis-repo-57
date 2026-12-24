@@ -27,8 +27,8 @@ private val JarvisMuted = Color(0xFF646170)
 private val JarvisPale = Color(0xFFFFF5F7)
 
 @Composable
-internal fun JarvisHomeContent(onSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFFFFFCFD))) {
+internal fun JarvisHomeContent(onSettings: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().background(Color(0xFFFFFCFD))) {
         Row(
             Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 20.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -145,8 +145,8 @@ private fun NavItem(icon: String, label: String, selected: String, onSelect: (St
 }
 
 @Composable
-internal fun JarvisProfileContent() {
-    Column(Modifier.fillMaxSize().background(Color(0xFFFFFCFD)).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+internal fun JarvisProfileContent(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().background(Color(0xFFFFFCFD)).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(36.dp))
         Box(Modifier.size(100.dp).background(Brush.linearGradient(listOf(Color(0xFFFF344D), Color(0xFFBD001B))), CircleShape), contentAlignment = Alignment.Center) {
             Text("✦", color = Color.White, fontSize = 48.sp)
@@ -170,8 +170,8 @@ private fun ProfileRow(label: String, value: String) {
 }
 
 @Composable
-internal fun JarvisSettingsContent(onApiSettings: () -> Unit, onLanguage: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFFFFFCFD)).padding(22.dp)) {
+internal fun JarvisSettingsContent(onApiSettings: () -> Unit, onLanguage: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().background(Color(0xFFFFFCFD)).padding(22.dp)) {
         Text("Settings", color = JarvisInk, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Manage your Jarvis experience", color = JarvisMuted, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
