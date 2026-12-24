@@ -535,8 +535,6 @@ private fun JarvisChatScreen(
                         }
                     )
                 } }
-            } else {
-                Spacer(Modifier.weight(1f))
             }
 
 
