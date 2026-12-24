@@ -540,30 +540,6 @@ private fun JarvisChatScreen(
             }
 
 
-            if (messages.isEmpty()) {
-                WelcomeContent(onSuggestionClick = { input = it }, modifier = Modifier.weight(1f))
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 20.dp, bottom = 20.dp)
-                ) { items(messages) { message ->
-                    MessageBubble(
-                        message = message,
-                        onCopy = { value ->
-                            val clipboard = context.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis message", value))
-                            status = "Copied to clipboard."
-                        },
-                        onShare = { value ->
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, value) }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share message"))
-                        }
-                    )
-                } }
-            }
-
             if (selectedTab == "Chat") {
                 if (isLoading || isListening || status.isNotBlank()) {
                     Text(
