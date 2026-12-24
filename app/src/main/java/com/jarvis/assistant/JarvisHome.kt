@@ -77,6 +77,8 @@ internal fun JarvisHomeContent(onSettings: () -> Unit, modifier: Modifier = Modi
                 verticalArrangement = Arrangement.Center
             ) {
                 GlassOrb(Modifier.size(246.dp))
+                Spacer(Modifier.height(22.dp))
+                Text("Hello boss", color = Color(0xFF21151A), fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -125,7 +127,7 @@ internal fun JarvisBottomNavigation(selected: String, onSelect: (String) -> Unit
             contentAlignment = Alignment.Center
         ) { Text("🎙", color = Color.White, fontSize = 34.sp) }
         NavItem("⚙", "Settings", selected, onSelect)
-        NavItem("♟", "Profile", selected, onSelect)
+        NavItem("👤", "Profile", selected, onSelect)
     }
 }
 
